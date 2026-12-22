@@ -1041,28 +1041,17 @@ HB08 <- function(alignedcovs) {
     stratsizes <-  data.frame(n=diag(n), n1=sparseToVec(n1))
     stratsizes$n0  <- stratsizes[['n']] - stratsizes[['n1']]
 
-    ## this next block first creates the n_ * p_^2 matrix
-    ## of 2nd-order monomials in columns of x-tilde, then
-    ## immediately sums each of these within each of s_ strata,
-    ## resulting in a n_ * p_^2 matrix.
-    xt_df  <- as.data.frame(x_tilde) # to get rep() to treat as a list
-    xt_covar_stratwise  <- t(S) %*%
-        ( as.matrix( as.data.frame(rep(xt_df, each=p_)) ) *
-          as.matrix( as.data.frame(rep(xt_df, times=p_)) )
-            )
-    xt_covar_stratwise  <- as.matrix(xt_covar_stratwise) # s_ * (p_^2)
-    xt_covar_stratwise  <- array(xt_covar_stratwise,
-                                 dim=c(s_, p_, p_) # s_ * p_ * p_
-                                 )
-    xt_covar_stratwise  <-
-        ifelse(stratsizes$n==1, 0, (stratsizes$n -1)^(-1) ) *
-        xt_covar_stratwise # still s_ * p_ * p_
-    ## now we have sample covariances, by stratum.
-
-    ## Combine with factors equal to half the harmonic means of n1 and n0. 
-    xt_c_s_scaled  <- xt_covar_stratwise *
-        with(stratsizes, (1/n0 + 1/n1)^(-1) )
-    tcov  <- apply(xt_c_s_scaled, 2:3, sum)
+    ## Null covariance of the sum statistic: the sum over strata of the
+    ## stratum's sample covariance of x-tilde, times half the harmonic mean
+    ## of n1 and n0. The columns of x-tilde have mean zero within each
+    ## stratum, so a stratum's sample covariance is its cross-product over
+    ## n - 1, and the whole sum is one weighted cross-product of x-tilde.
+    ## (Forming the n_ by p_^2 matrix of second-order monomials first, as
+    ## was done here, gives the same matrix at many times the memory.)
+    stratum_wt <- with(stratsizes,
+                       ifelse(n == 1, 0, (n - 1)^(-1)) * (1/n0 + 1/n1)^(-1))
+    unit_wt <- sparseToVec(S %*% stratum_wt)
+    tcov <- unname(crossprod(as.matrix(x_tilde) * sqrt(unit_wt)))
 
     ssvar <- diag(tcov)
 
