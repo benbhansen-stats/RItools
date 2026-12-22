@@ -358,3 +358,63 @@ test_that("missing covariate values reduce the null variance as the sample calcu
   expect_true(all(is.na(miss$results[startsWith(vars, "("), "z", "s"])))
   expect_equal(miss$overall["s", "df"], 2)
 })
+
+test_that("strata that share a few layers give the result of the array with each layer repeated", {
+  ## matched sets within a grade share the grade's matrix
+  d <- make_data(n = 360, seed = 20261222)
+  d$grade <- rep(c("3", "4", "5"), each = 120)
+  d$set <- factor(paste(d$grade, rep(1:10, length.out = 360), sep = "."))
+  d$x2[c(5, 130, 131, 300)] <- NA            # imputed values, in four of the sets
+
+  X <- expandCovariates(~ x1 + x2 + x3, d)
+  vars <- colnames(X)
+  layers <- vapply(split(as.data.frame(X), d$grade),
+                   function(g) cov(g, use = "pairwise.complete.obs"),
+                   matrix(0, length(vars), length(vars), dimnames = list(vars, vars)))
+  sets <- levels(d$set)
+  layer_of <- setNames(sub("\\..*$", "", sets), sets)
+
+  repeated <- layers[, , layer_of, drop = FALSE]
+  dimnames(repeated)[[3]] <- sets
+
+  full <- balanceTest(z ~ x1 + x2 + x3 + strata(set), data = d,
+                      covariances = list(set = repeated))
+  shared <- balanceTest(z ~ x1 + x2 + x3 + strata(set), data = d,
+                        covariances = list(set = list(covariance = layers, layer = layer_of)))
+  expect_equal(shared$overall, full$overall)
+  expect_equal(shared$results, full$results)
+  expect_identical(attr(shared, "covariance"), "supplied")
+
+  ## a factor for the layers, and strata in another order, are the same thing
+  again <- balanceTest(z ~ x1 + x2 + x3 + strata(set), data = d,
+                       covariances = list(set = list(covariance = layers,
+                                                     layer = rev(setNames(factor(layer_of), sets)))))
+  expect_equal(again$overall, full$overall)
+
+  ## the unstratified comparison beside it is untouched
+  plain <- balanceTest(z ~ x1 + x2 + x3 + strata(set), data = d)
+  expect_equal(unlist(shared$overall["--", ]), unlist(plain$overall["--", ]))
+})
+
+test_that("a malformed shared form is refused with a reason", {
+  d <- make_data(n = 120, seed = 3)
+  d$set <- factor(rep(1:20, length.out = 120))
+  vars <- c("x1", "x2", "x3")
+  layers <- array(rep(SigmaN, 2), c(3, 3, 2), dimnames = list(vars, vars, c("a", "b")))
+  sets <- levels(d$set)
+  f <- z ~ x1 + x2 + x3 + strata(set)
+  ok <- setNames(rep(c("a", "b"), 10), sets)
+
+  expect_error(balanceTest(f, data = d, covariances = list(set = list(covariance = layers))),
+               "two elements")
+  expect_error(balanceTest(f, data = d, covariances = list(set = list(covariance = layers, layer = unname(ok)))),
+               "named for the strata")
+  expect_error(balanceTest(f, data = d, covariances = list(set = list(covariance = layers[, , 1], layer = ok))),
+               "k by k by layers")
+  expect_error(balanceTest(f, data = d,
+                           covariances = list(set = list(covariance = layers, layer = replace(ok, 3, "c")))),
+               "layer\\(s\\) the array lacks: c")
+  ## a stratum that is tested and has no layer
+  expect_error(balanceTest(f, data = d, covariances = list(set = list(covariance = layers, layer = ok[-1]))),
+               "no supplied covariance for stratum level")
+})
