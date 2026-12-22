@@ -20,8 +20,10 @@
 ##' named for the covariate columns as \code{\link{expandCovariates}}
 ##' produces them (factors contribute one column per level), and the third
 ##' for the levels of the stratification. A k by k matrix serves for every
-##' stratum alike. When many strata share a few matrices, as matched sets
-##' within a grade share the grade's, an entry may instead be a list of two:
+##' stratum alike. When many strata share a few matrices, as for example
+##' after matching grade-school students within grade level before
+##' standardizing matched differences against grade-level covariances, an
+##' entry may instead be a list of two:
 ##' \code{covariance}, a k by k by layers array, and \code{layer}, a
 ##' character vector named for the strata that gives each stratum's layer.
 ##' The result is that of the array with a layer repeated for each of its
