@@ -20,7 +20,14 @@
 ##' named for the covariate columns as \code{\link{expandCovariates}}
 ##' produces them (factors contribute one column per level), and the third
 ##' for the levels of the stratification. A k by k matrix serves for every
-##' stratum alike. Covariate columns the array lacks are an error. Where
+##' stratum alike. When many strata share a few matrices, as for example
+##' after matching grade-school students within grade level before
+##' standardizing matched differences against grade-level covariances, an
+##' entry may instead be a list of two:
+##' \code{covariance}, a k by k by layers array, and \code{layer}, a
+##' character vector named for the strata that gives each stratum's layer.
+##' The result is that of the array with a layer repeated for each of its
+##' strata, without building it. Covariate columns the array lacks are an error. Where
 ##' covariate values are missing, a stratum's contribution to an entry is
 ##' scaled by the share of its units observed on both variables, as the
 ##' sample calculation effectively does. The not-missing indicator rows are

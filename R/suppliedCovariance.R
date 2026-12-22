@@ -64,6 +64,27 @@
   }
   for (s in names(covariances)) {
     cv <- covariances[[s]]
+    ## the shared form: a few layers, and the layer of each stratum
+    layer <- NULL
+    if (is.list(cv)) {
+      if (!setequal(names(cv), c("covariance", "layer"))) {
+        stop("covariances[[\"", s, "\"]], when a list, has two elements: covariance, a k by k by layers array, and layer, naming the layer of each stratum")
+      }
+      layer <- cv$layer
+      cv <- cv$covariance
+      if (is.factor(layer)) layer <- setNames(as.character(layer), names(layer))
+      if (!is.character(layer) || is.null(names(layer)) || anyDuplicated(names(layer))) {
+        stop("covariances[[\"", s, "\"]]$layer must be a character vector named for the strata, without duplicates")
+      }
+      if (length(dim(cv)) != 3) {
+        stop("covariances[[\"", s, "\"]]$covariance must be a k by k by layers array")
+      }
+      unknown <- setdiff(unique(layer[!is.na(layer)]), dimnames(cv)[[3]])
+      if (length(unknown)) {
+        stop("covariances[[\"", s, "\"]]$layer names layer(s) the array lacks: ",
+             paste(utils::head(unknown), collapse = ", "))
+      }
+    }
     d <- dim(cv)
     if (!is.numeric(cv) || !(length(d) %in% 2:3) || d[1] != d[2]) {
       stop("covariances[[\"", s, "\"]] must be a k by k by strata array or a k by k matrix")
@@ -79,6 +100,7 @@
     if (!isTRUE(all.equal(cv, aperm(cv, c(2, 1, 3)[seq_along(d)]), check.attributes = FALSE))) {
       stop("covariances[[\"", s, "\"]] must be symmetric in its first two dimensions")
     }
+    if (!is.null(layer)) attr(cv, "layer") <- layer
     out[[s]] <- cv
   }
   out
@@ -131,7 +153,10 @@ HB08_supplied <- function(alignedcovs, covariance, tol = .Machine$double.eps^0.5
   stratum <- sparseToVec(S %*% seq_len(s_))
   if (length(dim(covariance)) == 3) {
     levs <- alignedcovs@StrataLevels
-    layer <- match(levs, dimnames(covariance)[[3]])
+    ## by default a stratum's layer is the one named for it; with the shared
+    ## form it is the layer the stratum was assigned
+    layer_of <- attr(covariance, "layer")
+    layer <- match(if (is.null(layer_of)) levs else layer_of[levs], dimnames(covariance)[[3]])
   } else {
     layer <- NULL
   }
@@ -153,7 +178,10 @@ HB08_supplied <- function(alignedcovs, covariance, tol = .Machine$double.eps^0.5
       stop("no supplied covariance for stratum level(s): ",
            paste(utils::head(absent), collapse = ", "), if (length(absent) > 6) ", ..." else "")
     }
-    sub <- covariance[tested, tested, layer[used], drop = FALSE]
+    ## one copy of each layer in use, however many strata share it
+    layers_used <- unique(layer[used])
+    sub <- covariance[tested, tested, layers_used, drop = FALSE]
+    sub_of <- match(layer[used], layers_used)
   } else {
     sub <- covariance[tested, tested, drop = FALSE]
   }
@@ -181,7 +209,13 @@ HB08_supplied <- function(alignedcovs, covariance, tol = .Machine$double.eps^0.5
     function(j) matrix(sub[, , j], k, k)
   }
   if (length(used)) {
-    block[] <- if (is.null(layer)) sum(c_b) * sub else matrix(sub, k * k, length(used)) %*% c_b[used]
+    block[] <- if (is.null(layer)) {
+      sum(c_b) * sub
+    } else {
+      ## the strata's scalars, added up within each layer
+      c_layer <- vapply(seq_along(layers_used), function(l) sum(c_b[used][sub_of == l]), numeric(1))
+      matrix(sub, k * k, length(layers_used)) %*% c_layer
+    }
     ## strata where a tested value was imputed: their entries are scaled by
     ## the share of units observed on both variables
     NMt <- NMcov[, tested, drop = FALSE]
@@ -190,7 +224,7 @@ HB08_supplied <- function(alignedcovs, covariance, tol = .Machine$double.eps^0.5
       rows_of <- split(seq_len(n_), stratum)
       for (b in touched) {
         share <- crossprod(NMt[rows_of[[as.character(b)]], , drop = FALSE]) / n[b]
-        block <- block + c_b[b] * (share - 1) * sigma_of(match(b, used))
+        block <- block + c_b[b] * (share - 1) * sigma_of(if (is.null(layer)) 1L else sub_of[match(b, used)])
       }
     }
   }
