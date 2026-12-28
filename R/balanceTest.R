@@ -224,6 +224,9 @@ balanceTest.formula <- function(fmla,
   needed <- NULL
   env <- environment(fmla)
   if (is.null(env)) env <- parent.frame()
+  ## makeDesigns() evaluates strata() and cluster() terms in the formula's
+  ## environment, so a formula that came without one is given the same one
+  environment(fmla) <- env
   if (is.data.frame(data)) {
     needed <- intersect(all.vars(terms(fmla, data = data)), names(data))
   } else if (is.environment(data)) {
