@@ -449,3 +449,18 @@ test_that("HB08_v0.3_5 gives the overall test as RItools 0.3-5 did (#146)", {
   expect_equal(was$results, now$results)
   expect_true(was$overall[, "df"] >= now$overall[, "df"])
 })
+
+test_that("a formula without an environment can name strata and clusters (#146)", {
+  ## balanceTest.formula() chooses an environment for such a formula and has to
+  ## hand makeDesigns() the same one, where strata() and cluster() are found
+  set.seed(146)
+  n <- 60
+  d <- data.frame(z = rep(0:1, n / 2), x = rnorm(n), b = rep(1:3, each = n / 3),
+                  g = rep(1:30, each = 2))
+  d$zc <- rep(rep(0:1, 15), each = 2)
+  for (ff in list(z ~ x + strata(b), zc ~ x + cluster(g))) {
+    bare <- ff
+    environment(bare) <- NULL
+    expect_equal(balanceTest(bare, data = d)$overall, balanceTest(ff, data = d)$overall)
+  }
+})
