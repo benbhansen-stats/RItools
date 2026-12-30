@@ -11,11 +11,12 @@
   the formula includes a factor. With a factor, 0.3-5 sometimes returned one
   degree of freedom too many. Standardized differences and the z statistics
   of single covariates are not affected.
-* New `HB08_v0.3_5()`, the inferential calculations as they stood in 0.3-5.
+* New `HB08_v0.3()`, the inferential calculations as they stood in 0.3-5.
   Pass it to `balanceTest()` as `inferentials.calculator` to reproduce an
   overall test from 0.3-5 or earlier, on the platform that gave it. It is not
   used when `covariances` are supplied, and it takes more memory than the
-  current calculation.
+  current calculation. When every covariate is constant, 0.3-5 stopped with
+  an error; `HB08_v0.3()` returns `NA` for the overall test, as `HB08()` does.
 * `balanceTest()` is now a generic with two methods. The formula method is the
   function as before; it now makes a design (`makeDesigns()`) and hands it to
   the new method for `DesignOptions` objects, which does the calculations and

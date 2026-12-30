@@ -1087,7 +1087,7 @@ HB08 <- function(alignedcovs) {
 ##' different p-values. To have the earlier calculation, pass this function to
 ##' \code{\link{balanceTest}}:
 ##'
-##' \preformatted{balanceTest(z ~ x + f, data = d, inferentials.calculator = HB08_v0.3_5)}
+##' \preformatted{balanceTest(z ~ x + f, data = d, inferentials.calculator = HB08_v0.3)}
 ##'
 ##' Three limits apply. The earlier cut is within rounding error, so its
 ##' degrees of freedom can differ from one platform to another; an earlier
@@ -1096,12 +1096,18 @@ HB08 <- function(alignedcovs) {
 ##' forms the null covariance as version 0.3-5 did, which takes much more
 ##' memory than \code{HB08} when there are many covariates.
 ##'
+##' In one case the function does not do as version 0.3-5 did. When every
+##' covariate is constant, within strata if there are strata, that version
+##' stopped with an error. This function returns \code{NA} for the
+##' chi-square statistic and its p-value, as \code{HB08} does.
+##'
 ##' @title Hansen & Bowers (2008) inferentials as in RItools 0.3-5
 ##' @param alignedcovs A CovsAlignedToADesign object
 ##' @return list, as in \code{\link{HB08}}
 ##' @seealso \code{\link{HB08}}, \code{\link{balanceTest}}
+##' @keywords internal
 ##' @export
-HB08_v0.3_5 <- function(alignedcovs) {
+HB08_v0.3 <- function(alignedcovs) {
     zz <- as.numeric(alignedcovs@Z)
     S <- alignedcovs@StrataMatrix
     s_ <- ncol(S)
@@ -1169,8 +1175,11 @@ HB08_v0.3_5 <- function(alignedcovs) {
 
     check_for_degenerate(cov_minus_.5, n_, s_)
 
+  if (!all(zero_variance))
+    {
     mvz <- drop(crossprod(ssn[!zero_variance], cov_minus_.5))
     csq <- drop(crossprod(mvz))
+    } else csq <- NA_real_
     DF <- ncol(cov_minus_.5)
 
     list(z = zstat, p = p, Msq = csq , DF = DF,
